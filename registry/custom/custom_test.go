@@ -37,6 +37,48 @@ func TestCustomRoutes(t *testing.T) {
 		t.Fatalf("Failed to get routes for custom backend - %s", resp)
 	}
 }
+func TestCustomRoutesBadPayload(t *testing.T) {
+	tests := []struct {
+		name    string
+		body    string
+		wantErr string
+	}{
+		{"malformed json", `[{"cmd": "route add", "service": `, "Error decoding request"},
+		{"not json", `this is not json`, "Error decoding request"},
+		{"wrong json type", `{"cmd": "route add"}`, "Error decoding request"},
+		{"null data", `null`, "Error: null routes"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Write([]byte(tt.body))
+			}))
+			defer server.Close()
+
+			host, _ := strings.CutPrefix(server.URL, "http://")
+			cfg := config.Custom{
+				Host:         host,
+				Path:         "test",
+				Scheme:       "http",
+				PollInterval: 10 * time.Millisecond,
+				Timeout:      3 * time.Second,
+			}
+			ch := make(chan string, 1)
+
+			go customRoutes(&cfg, ch)
+
+			select {
+			case resp := <-ch:
+				if !strings.HasPrefix(resp, tt.wantErr) {
+					t.Fatalf("got %q want prefix %q", resp, tt.wantErr)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("timed out waiting for response from custom backend")
+			}
+		})
+	}
+}
 
 func handleTest(w http.ResponseWriter, r *http.Request) {
 	var routes []route.RouteDef

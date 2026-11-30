@@ -74,6 +74,12 @@ func customRoutes(cfg *config.Custom, ch chan string) {
 				return
 			}
 
+			if Routes == nil {
+				ch <- fmt.Sprintf("Error: null routes returned from - %s", URL)
+				time.Sleep(cfg.PollInterval)
+				return
+			}
+
 			log.Printf("[DEBUG] Custom Registry building table %s \n", time.Now())
 			t, err := route.NewTableCustom(Routes)
 			if err != nil {
