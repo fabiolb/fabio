@@ -104,8 +104,8 @@ func addHeaders(r *http.Request, protectHdrs map[string]bool, cfg config.Proxy, 
 		r.Header.Set(cfg.ClientIPHeader, remoteIP)
 	}
 
-	if r.Header.Get("X-Real-Ip") == "" {
-		r.Header.Set("X-Real-Ip", remoteIP)
+	if r.Header.Get("X-Real-IP") == "" {
+		r.Header.Set("X-Real-IP", remoteIP)
 	}
 
 	// set the X-Forwarded-For header for websocket
