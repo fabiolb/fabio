@@ -23,7 +23,7 @@ import (
 type Route struct {
 
 	// Glob represents compiled pattern.
-	Glob glob.Glob
+	Glob *glob.Pattern
 	// Host contains the host of the route.
 	// not used for routing but for config generation
 	// Table has a map with the host as key

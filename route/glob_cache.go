@@ -30,11 +30,11 @@ func NewGlobCache(size int) *GlobCache {
 // Get returns the compiled glob pattern if it compiled without
 // error. Otherwise, the function returns nil. If the pattern
 // is not in the cache it will be added.
-func (c *GlobCache) Get(pattern string) (glob.Glob, error) {
+func (c *GlobCache) Get(pattern string) (*glob.Pattern, error) {
 	// fast path
 	if glb, ok := c.m.Load(pattern); ok {
 		//Type Assert the returned interface{}
-		return glb.(glob.Glob), nil
+		return glb.(*glob.Pattern), nil
 	}
 
 	// try to compile pattern
