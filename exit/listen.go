@@ -9,7 +9,10 @@ import (
 	"syscall"
 )
 
-var wg sync.WaitGroup
+var (
+	wg       sync.WaitGroup
+	exitOnce sync.Once
+)
 
 // quit channel is closed to cleanup exit listeners.
 var quit = make(chan bool)
@@ -21,10 +24,11 @@ var quit = make(chan bool)
 // supported but shouldn't kill the process either.
 func Listen(fn func(os.Signal)) {
 	wg.Go(func() {
-		for {
-			sigchan := make(chan os.Signal, 1)
-			signal.Notify(sigchan, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		sigchan := make(chan os.Signal, 1)
+		signal.Notify(sigchan, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		defer signal.Stop(sigchan)
 
+		for {
 			var sig os.Signal
 			select {
 			case sig = <-sigchan:
@@ -57,10 +61,11 @@ var osExit = os.Exit
 // waits for all exit handlers to complete before
 // calling os.Exit.
 func Exit(code int) {
-	defer func() { recover() }() // don't panic if close(quit) is called concurrently
-	close(quit)
-	wg.Wait()
-	osExit(code)
+	exitOnce.Do(func() {
+		close(quit)
+		wg.Wait()
+		osExit(code)
+	})
 }
 
 // Fatal is a replacement for log.Fatal which will trigger

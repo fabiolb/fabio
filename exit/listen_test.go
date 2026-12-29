@@ -4,46 +4,72 @@ import (
 	"bytes"
 	"log"
 	"os"
-	"strings"
+	"sync"
 	"testing"
 )
 
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 func TestExit(t *testing.T) {
-	var b bytes.Buffer
+	var b lockedBuffer
 	var exitCode int
+	var exitCalls int
 	var sig1, sig2 bool
 
-	flags := log.Flags()
+	origOut := log.Writer()
+	origFlags := log.Flags()
 	log.SetFlags(0)
 	log.SetOutput(&b)
-	defer func() {
-		log.SetOutput(os.Stderr)
-		log.SetFlags(flags)
-	}()
+	t.Cleanup(func() {
+		log.SetOutput(origOut)
+		log.SetFlags(origFlags)
+	})
 
-	osExit = func(code int) { exitCode = code }
-	defer func() { osExit = os.Exit }()
+	origOsExit := osExit
+	osExit = func(code int) {
+		exitCode = code
+		exitCalls++
+	}
+	t.Cleanup(func() {
+		osExit = origOsExit
+		quit = make(chan bool)
+		exitOnce = sync.Once{}
+	})
 
 	Listen(func(os.Signal) { sig1 = true })
 	Listen(func(os.Signal) { sig2 = true })
 
-	// trigger a concurrent exit via fatal/fatalf
-	// it is not guaranteed that any log output is written
-	// before the application exits. This is only to test
-	// that two go routines can call Fatal without causing a
-	// panic.
-	go Fatal("a")
-	go Fatalf("b")
+	// Trigger a concurrent exit via Fatal and Fatalf and wait for both
+	// goroutines to finish logging and exiting before inspecting state.
+	var done sync.WaitGroup
+	done.Go(func() { Fatal("a") })
+	done.Go(func() { Fatalf("b") })
 
 	// wait for listeners to return
 	Wait()
+	done.Wait()
 
 	out := b.String()
-	if !strings.Contains("a\n b\n a\nb\n b\na\n", out) {
-		t.Errorf("log.Fatal did not happen: %q", out)
+	if out != "a\nb\n" && out != "b\na\n" {
+		t.Errorf("unexpected log output: got %q, want %q or %q", out, "a\nb\n", "b\na\n")
 	}
-	if exitCode != 1 {
-		t.Errorf("os.Exit not called")
+	if exitCalls != 1 || exitCode != 1 {
+		t.Errorf("osExit called %d times with code %d, want 1 time with code 1", exitCalls, exitCode)
 	}
 	if !sig1 || !sig2 {
 		t.Errorf("signal handlers not completed")
