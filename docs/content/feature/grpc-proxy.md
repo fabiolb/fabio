@@ -82,3 +82,9 @@ For TLS upstream servers (when using the consul registry) fabio will direct your
 ```
 urlprefix-/ proto=grpcs grpcservername=my.service.hostname
 ```
+
+### Access control and authorization
+
+[Access control](/feature/access-control/) with the `allow` and `deny` options applies to GRPC routes. Denied calls fail with the status `PermissionDenied`.
+
+[Authorization](/feature/authorization/) with the `auth` option does not apply to GRPC routes and is ignored.

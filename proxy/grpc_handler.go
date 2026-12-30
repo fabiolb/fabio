@@ -22,6 +22,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/stats"
 	"google.golang.org/grpc/status"
 )
@@ -108,6 +109,10 @@ func (g GrpcProxyInterceptor) Stream(srv any, stream grpc.ServerStream, info *gr
 		return status.Error(codes.NotFound, "no route found")
 	}
 
+	if grpcAccessDenied(ctx, target) {
+		return status.Error(codes.PermissionDenied, "access denied")
+	}
+
 	ctx = context.WithValue(ctx, targetKey{}, target)
 
 	proxyStream := proxyStream{
@@ -125,6 +130,24 @@ func (g GrpcProxyInterceptor) Stream(srv any, stream grpc.ServerStream, info *gr
 	target.Timer.Observe(dur.Seconds())
 
 	return err
+}
+
+// grpcAccessDenied checks the access rules of the target against the
+// peer address and the X-Forwarded-For metadata of the stream.
+func grpcAccessDenied(ctx context.Context, t *route.Target) bool {
+	p, ok := peer.FromContext(ctx)
+	if !ok || p.Addr == nil {
+		return false
+	}
+
+	headers := http.Header{}
+	if md, ok := metadata.FromIncomingContext(ctx); ok {
+		for _, v := range md.Get("x-forwarded-for") {
+			headers.Add("X-Forwarded-For", v)
+		}
+	}
+
+	return t.AccessDeniedHTTP(&http.Request{RemoteAddr: p.Addr.String(), Header: headers})
 }
 
 func (g GrpcProxyInterceptor) lookup(ctx context.Context, fullMethodName string) (*route.Target, error) {

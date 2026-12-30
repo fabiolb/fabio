@@ -7,6 +7,11 @@ fabio supports basic http authorization on a per-route basis.
 
 <!--more-->
 
+Authorization applies to `HTTP` routes only. The `auth` option is
+ignored on `gRPC` routes, so calls are forwarded without any
+credentials check. Use [access control](/feature/access-control/)
+(`allow`/`deny`) to restrict access to `gRPC` routes.
+
 Authorization schemes are configured with the `proxy.auth` option.
 You can configure one or multiple schemes.
 

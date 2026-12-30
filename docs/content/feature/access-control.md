@@ -45,6 +45,11 @@ present.  When all of these elements match an `allow` the request
 will be allowed; similarly when any element matches a `deny` the
 request will be denied.
 
+For `gRPC` calls the peer address of the connection is validated
+followed by all elements of the `x-forwarded-for` metadata, if
+present, using the same rules as for `HTTP`.  Calls that are denied
+fail with the gRPC status `PermissionDenied`.
+
 For `TCP` requests the source address of the network socket
 is used as the sole paramater for validation.
 
