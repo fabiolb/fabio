@@ -494,6 +494,10 @@ func TestNormalizeHost(t *testing.T) {
 		{&http.Request{Host: "foo.com", TLS: &tls.ConnectionState{}}, "foo.com"},
 		{&http.Request{Host: "foo.com:443", TLS: &tls.ConnectionState{}}, "foo.com"},
 		{&http.Request{Host: "foo.com:444", TLS: &tls.ConnectionState{}}, "foo.com:444"},
+		{&http.Request{Host: "FOO.COM."}, "foo.com"},
+		{&http.Request{Host: "foo.com."}, "foo.com"},
+		{&http.Request{Host: "foo.com.:80"}, "foo.com"},
+		{&http.Request{Host: "foo.com.:443", TLS: &tls.ConnectionState{}}, "foo.com"},
 	}
 
 	for i, tt := range tests {

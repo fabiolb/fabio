@@ -363,20 +363,19 @@ func (t Table) route(host, path string) *Route {
 	return routes.find(path)
 }
 
-// normalizeHost returns the hostname from the request
-// and removes the default port if present.
+// normalizeHost returns the lowercased hostname from the request
+// and removes the default port and a trailing dot if present.
 func normalizeHost(host string, tls bool) string {
 	return strings.ToLower(normalizeHostNoLower(host, tls))
 }
 
 func normalizeHostNoLower(host string, tls bool) string {
-	if !tls && strings.HasSuffix(host, ":80") {
-		return host[:len(host)-len(":80")]
+	if tls {
+		host = strings.TrimSuffix(host, ":443")
+	} else {
+		host = strings.TrimSuffix(host, ":80")
 	}
-	if tls && strings.HasSuffix(host, ":443") {
-		return host[:len(host)-len(":443")]
-	}
-	return host
+	return strings.TrimSuffix(host, ".")
 }
 
 // matchingHosts returns all keys (host name patterns) from the
